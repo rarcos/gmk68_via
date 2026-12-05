@@ -1,0 +1,4 @@
+# Build output (firmware with the vendor's P75 code, VIA definition): build it locally with make_port.py
+out/
+__pycache__/
+*.pyc
