@@ -1,7 +1,10 @@
 """Build the P75 firmware port for the GMK68 PCB (USB 36b0:3057).
 
-Usage: python3 -I make_port.py <P75 source> <GMK68 source> <outdir>
+Usage: python3 -I make_port.py [--raw] <P75 source> <GMK68 source> <outdir>
   e.g. python3 -I make_port.py p75-2026514.exe "MANBUMAO M68-机械键盘-V102.exe" out
+
+Writes the update file (128-byte INGCHIPS header + app, the file to flash) and the VIA definition into <outdir>.
+--raw also writes the app image without header (for 0x02027000; for SWD / INGCHIPS tools).
 
 P75 source:   PMO's P75 updater (p75-2026514.exe) or the P75 update file (P75_with_header.bin).
 GMK68 source: the MANBUMAO M68 updater (MANBUMAO M68-机械键盘-V102.exe), the GMK68 V102 update file or its
@@ -12,6 +15,7 @@ app must be byte-identical (SHA-256) to the firmware this port was made from: P7
 Needs llvm-mc and ld.lld (LLVM) on PATH to assemble patch.S.
 Every patch site is checked against the original P75 bytes before it is written.
 """
+import argparse
 import hashlib
 import json
 import os
@@ -50,9 +54,15 @@ def load_firmware(path, app_sha, name, need_header):
     return match[0]
 
 
-if len(sys.argv) != 4:
-    sys.exit(__doc__)
-p75_in, gmk_in, outdir = sys.argv[1:4]
+ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0],
+                             epilog='See the module docstring / README for details.')
+ap.add_argument('p75_source', help="PMO's P75 updater EXE, or the P75 V1.02 update file (with header)")
+ap.add_argument('gmk68_source', help='the MANBUMAO M68 updater EXE, or the GMK68 V102 update file or raw app image')
+ap.add_argument('outdir', help='output folder')
+ap.add_argument('--raw', action='store_true',
+                help='also write the app image without header (for 0x02027000, for SWD / INGCHIPS tools)')
+args = ap.parse_args()
+p75_in, gmk_in, outdir = args.p75_source, args.gmk68_source, args.outdir
 p75_header, p75_app = load_firmware(p75_in, P75_SHA256, 'P75 V1.02', True)
 gmk = load_firmware(gmk_in, GMK68_SHA256, 'GMK68 V102', False)[1]
 img = bytearray(p75_app)
@@ -366,7 +376,8 @@ while len(img) % 4:
 # ---- outputs ---------------------------------------------------------------------------------
 os.makedirs(outdir, exist_ok=True)
 app_out = os.path.join(outdir, 'P75_GMK68_3057_app_0x02027000.bin')
-open(app_out, 'wb').write(img)
+if args.raw:
+    open(app_out, 'wb').write(img)
 
 
 def crc16_modbus(d):
@@ -468,7 +479,9 @@ via = {
 }
 json.dump(via, open(os.path.join(outdir, 'gmk68_p75_via.json'), 'w'), indent=2)
 
-print('\napp image  : %s (%d bytes, was %d)' % (app_out, len(img), orig_len))
+print()
+if args.raw:
+    print('app image  : %s (%d bytes, was %d)' % (app_out, len(img), orig_len))
 print('update file: %s (payload CRC 0x%04X, header CRC 0x%04X)' % (full_out, crc16_modbus(img),
                                                                   crc16_modbus(hdr[:0x7E])))
 print('sha256 app :', hashlib.sha256(img).hexdigest())

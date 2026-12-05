@@ -19,12 +19,12 @@ the VIA app). Every change is listed below, and `make_port.py` checks the origin
 | `make_port.py` | The build script: patches the P75 firmware, taking the GMK68 key layout and LED map from the stock GMK68 V102 firmware |
 | `patch.S`, `link.ld` | The code patches (assembled with `llvm-mc`, linked at their target addresses with `ld.lld`) |
 
-The build writes three files into the output folder you give it:
+The build writes these files into the output folder you give it:
 
 | Output | What |
 |---|---|
 | Update file | The firmware to flash, in the vendor format (128-byte `INGCHIPS` header + app), for `gmk68flash` or the vendor updater |
-| Raw app image | The same app without header (87,548 bytes, for 0x02027000), for SWD / INGCHIPS tools |
+| Raw app image | Only with `--raw`: the same app without header (87,548 bytes, for 0x02027000), for SWD / INGCHIPS tools |
 | VIA definition | VIA keyboard definition (JSON) for 36b0:3057 (6×16 matrix, GMK68 65% layout) |
 
 **No prebuilt firmware.** This repository doesn't include the build output: the firmware would contain PMO's P75 code,
@@ -33,12 +33,12 @@ shown below.
 
 To rebuild, from any folder:
 ```
-python3 -I PATH/TO/make_port.py P75_SOURCE GMK68_SOURCE OUTDIR
+python3 -I PATH/TO/make_port.py [--raw] P75_SOURCE GMK68_SOURCE OUTDIR
 ```
 * **`P75_SOURCE` is the P75 firmware to patch:** PMO's P75 updater EXE, or the P75 V1.02 update file (with its header).
 * **`GMK68_SOURCE` supplies the GMK68 key layout and LED map:** the MANBUMAO M68 updater EXE, or the GMK68 V102 firmware as an
   update file or raw app image.
-* **`OUTDIR`** receives the three files above.
+* **`OUTDIR`** receives the update file and the VIA definition. Add **`--raw`** to also get the raw app image.
 * In an updater EXE the script finds the update image it carries (128-byte `INGCHIPS` header + app). Each app must be byte-identical
   (SHA-256) to the firmware the port was made from, P75 V1.02 and GMK68 V102, otherwise the script stops. All input forms give the
   same output.
